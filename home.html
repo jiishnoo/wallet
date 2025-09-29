@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Budget Calculator</title>
+    <link rel="icon" href="./img/icon.png">
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { 
+      background: linear-gradient(135deg, #6a11cb 0%, #ff6a00 100%);
+      font-family: "Segoe UI", sans-serif;
+      min-height: 100vh;
+      color: #fff;
+    }
+    .navbar { 
+      background: rgba(0,0,0,0.3);
+      border-radius: 0 0 15px 15px; 
+    }
+    .card {
+      border-radius: 15px; 
+      background: rgba(255,255,255,0.9);
+      color: #333;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    h5 { font-weight: 600; }
+    .summary-card h3 {
+      font-size: 1.8rem;
+      font-weight: bold;
+    }
+    table th, table td {
+      text-align: center;
+      vertical-align: middle;
+    }
+    #pieChartContainer { 
+      width: 280px; 
+      height: 280px; 
+      margin: auto; 
+    }
+    #pieChart { 
+      width: 100% !important; 
+      height: 100% !important; 
+    }
+    .btn { border-radius: 8px; }
+    .btn-gradient {
+      background: linear-gradient(135deg, #6a11cb, #ff6a00);
+      border: none;
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn-gradient:hover {
+      opacity: 0.9;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <nav class="navbar px-4 mb-4 d-flex justify-content-between">
+    <h4 class="text-white mb-0" id="wel">Welcome User</h4>
+    <button onclick="logout()" class="btn btn-light text-dark fw-bold">Logout</button>
+  </nav>
+
+  <div class="container">
+
+    <!-- Summary Cards -->
+    <div class="row g-4 text-center">
+      <div class="col-md-6">
+        <div class="card p-4 summary-card border-start border-4 border-success">
+          <h5 class="text-muted">Total Balance</h5>
+          <h3 id="balanceDisplay" class="text-success">Rs 0/-</h3>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card p-4 summary-card border-start border-4 border-danger">
+          <h5 class="text-muted">Total Expense</h5>
+          <h3 id="expenseDisplay" class="text-danger">Rs 0/-</h3>
+        </div>
+      </div>
+    </div>
+
+    <!-- Forms -->
+    <div class="row g-4 mt-4">
+      <div class="col-md-6">
+        <div class="card p-4">
+          <h5 class="text-success mb-3"> Add Income</h5>
+          <form id="incomeForm">
+            <input id="incomeType" type="text" class="form-control mb-3" placeholder="Income Type">
+            <input id="incomeAmt" type="number" class="form-control mb-3" placeholder="Amount">
+            <button onclick="addIncome(event)" class="btn btn-gradient w-100">Add Income</button>
+          </form>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card p-4">
+          <h5 class="text-danger mb-3">Add Expense</h5>
+          <form id="expenseForm">
+            <input id="expenseType" type="text" class="form-control mb-3" placeholder="Expense Type">
+            <input id="expenseAmt" type="number" class="form-control mb-3" placeholder="Amount">
+            <button onclick="addExpense(event)" class="btn btn-gradient w-100">Add Expense</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Income & Expense Details -->
+    <div class="row g-4 mt-4">
+      <div class="col-md-6">
+        <div class="card p-3">
+          <h5 class="text-primary mb-3">Income History</h5>
+          <div class="table-responsive">
+            <table class="table table-bordered align-middle">
+              <thead class="table-success">
+                <tr><th>Type</th><th>Amount</th><th>Balance</th><th>Date</th></tr>
+              </thead>
+              <tbody id="incomeDetails"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card p-3">
+          <h5 class="text-primary mb-3">Expense History</h5>
+          <div class="table-responsive">
+            <table class="table table-bordered align-middle">
+              <thead class="table-danger">
+                <tr><th>Type</th><th>Amount</th><th>Balance</th><th>Date</th></tr>
+              </thead>
+              <tbody id="expenseDetails"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pie Chart -->
+    <div class="card p-4 mt-4 text-center">
+      <h5 class="mb-3">Expense Pie-Chart</h5>
+      <button onclick="displayChart()" class="btn btn-gradient w-25 mb-3">Show Chart</button>
+      <div id="pieChartContainer">
+        <canvas id="pieChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Clear Button -->
+    <div class="text-center mt-4 mb-5">
+      <button onclick="clearAll()" class="btn btn-gradient px-5">Clear All</button>
+    </div>
+
+  </div>
+
+</html>
+
+<script>
+let loggedKey = localStorage.getItem("loggedkey");
+if(!loggedKey){ window.location = "index.html"; }
+document.getElementById("wel").innerText = "Welcome " + loggedKey;
+
+// Initialize user data
+let userData = JSON.parse(localStorage.getItem(loggedKey)) || {};
+userData.income = userData.income || 0;
+userData.expense = userData.expense || 0;
+userData.incomeArray = userData.incomeArray || [];
+userData.expenseArray = userData.expenseArray || [];
+localStorage.setItem(loggedKey, JSON.stringify(userData));
+
+// Display summary
+function displaySummary() {
+  let user = JSON.parse(localStorage.getItem(loggedKey));
+  let balance = user.income - user.expense;
+  document.getElementById("balanceDisplay").innerText = `Rs ${balance}/-`;
+  document.getElementById("expenseDisplay").innerText = `Rs ${user.expense}/-`;
+}
+
+// Display income history
+function displayIncome() {
+  let user = JSON.parse(localStorage.getItem(loggedKey));
+  let tbody = document.getElementById("incomeDetails");
+  tbody.innerHTML = "";
+  user.incomeArray.forEach(item => {
+    tbody.innerHTML += `<tr>
+      <td>${item.type}</td>
+      <td>+${item.amt}</td>
+      <td>${item.balance}</td>
+      <td>${item.date}</td>
+    </tr>`;
+  });
+}
+
+// Display expense history
+function displayExpense() {
+  let user = JSON.parse(localStorage.getItem(loggedKey));
+  let tbody = document.getElementById("expenseDetails");
+  tbody.innerHTML = "";
+  user.expenseArray.forEach(item => {
+    tbody.innerHTML += `<tr>
+      <td>${item.type}</td>
+      <td>-${item.amt}</td>
+      <td>${item.balance}</td>
+      <td>${item.date}</td>
+    </tr>`;
+  });
+}
+
+// Add income
+function addIncome(event){
+  event.preventDefault();
+  let type = document.getElementById("incomeType").value;
+  let amt = parseFloat(document.getElementById("incomeAmt").value);
+  if(!type || !amt){ alert("Enter all fields"); return; }
+
+  let user = JSON.parse(localStorage.getItem(loggedKey));
+  user.income += amt;
+  let balance = user.income - user.expense;
+  let now = new Date();
+  let date = `${now.toLocaleDateString()} ${now.getHours()}:${now.getMinutes()}:${now.getSeconds()}`;
+  
+  user.incomeArray.push({type:type, amt:amt, balance:balance, date:date});
+  localStorage.setItem(loggedKey, JSON.stringify(user));
+
+  displaySummary();
+  displayIncome();
+  document.getElementById("incomeForm").reset();
+  alert("Income added successfully");
+}
+
+// Add expense
+function addExpense(event){
+  event.preventDefault();
+  let type = document.getElementById("expenseType").value;
+  let amt = parseFloat(document.getElementById("expenseAmt").value);
+  if(!type || !amt){ alert("Enter all fields"); return; }
+
+  let user = JSON.parse(localStorage.getItem(loggedKey));
+  let balance = user.income - user.expense;
+  if(amt > balance){ alert("Insufficient balance"); return; }
+
+  user.expense += amt;
+  balance = user.income - user.expense;
+  let now = new Date();
+  let date = `${now.toLocaleDateString()} ${now.getHours()}:${now.getMinutes()}:${now.getSeconds()}`;
+
+  user.expenseArray.push({type:type, amt:amt, balance:balance, date:date});
+  localStorage.setItem(loggedKey, JSON.stringify(user));
+
+  displaySummary();
+  displayExpense();
+  document.getElementById("expenseForm").reset();
+  alert("Expense added successfully");
+}
+
+// Clear all
+function clearAll(){
+  if(confirm("Are you sure you want to clear all data?")){
+    let user = JSON.parse(localStorage.getItem(loggedKey));
+    user.income = 0;
+    user.expense = 0;
+    user.incomeArray = [];
+    user.expenseArray = [];
+    localStorage.setItem(loggedKey, JSON.stringify(user));
+    displaySummary();
+    displayIncome();
+    displayExpense();
+    alert("All data cleared successfully");
+  }
+}
+
+// Pie chart
+function generateColors(num){
+  let colors = [];
+  for(let i=0; i<num; i++){
+    colors.push(`hsl(${i*(360/num)},70%,50%)`);
+  }
+  return colors;
+}
+
+let pieChartInstance = null;
+function displayChart(){
+  let user = JSON.parse(localStorage.getItem(loggedKey));
+  let labels = user.expenseArray.map(e=>e.type);
+  let data = user.expenseArray.map(e=>e.amt);
+  let balance = user.income - user.expense;
+  labels.push("Remaining Balance");
+  data.push(balance);
+  
+  const ctx = document.getElementById("pieChart").getContext("2d");
+
+  // Destroy previous chart if exists
+  if(pieChartInstance) pieChartInstance.destroy();
+
+  pieChartInstance = new Chart(ctx, {
+    type: 'pie',
+    data: {
+      labels: labels,
+      datasets:[{data:data, backgroundColor: generateColors(labels.length)}]
+    },
+    options: {
+      responsive: false,
+      maintainAspectRatio: false
+    }
+  });
+}
+
+// Logout
+function logout(){
+  localStorage.removeItem("loggedkey");
+  window.location = "index.html";
+}
+
+// Initialize
+displaySummary();
+displayIncome();
+displayExpense();
+</script>
+
+</body>
+</html>
